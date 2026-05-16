@@ -48,13 +48,14 @@ html,body { height:100%; overflow:hidden; background:var(--bg); font-family:'Int
 /* ── Screen Container ─────────────────────────────── */
 #screen-wrap {
   flex:1; overflow:hidden; position:relative;
-  padding-bottom: calc(var(--tab-h) + var(--safe-bot));
+  /* Pas de padding ici — géré directement sur .screen */
 }
 .screen {
-  position:absolute; inset:0;
+  position:absolute; top:0; right:0; left:0; bottom:0;
   overflow-y:auto; overflow-x:hidden;
   -webkit-overflow-scrolling:touch;
-  padding-bottom: 16px;
+  /* Padding suffisant pour que le dernier élément ne soit PAS caché sous la tab bar fixe */
+  padding-bottom: calc(var(--tab-h) + var(--safe-bot) + 24px);
   transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .35s ease;
 }
 .screen::-webkit-scrollbar { display:none; }
@@ -827,10 +828,7 @@ function login() {
       <button class="btn-ghost" style="font-size:.82rem;">Mot de passe oublié ?</button>
     </div>
     <button class="btn-primary" id="loginBtn">Se connecter</button>
-    <div class="auth-divider"><span>ou continuer avec</span></div>
-    <button class="btn-outline" id="demoBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;">
-      <span>🎮</span> Mode démo (sans compte)
-    </button>
+
   </div>
   <div class="auth-footer">
     <p>Pas encore de compte ? <a id="goRegister">S'inscrire gratuitement</a></p>
@@ -1249,11 +1247,7 @@ function bindScreen(name, root) {
       const p=$('loginPwd'); if(p) p.type = p.type==='password'?'text':'password';
     });
     on('goRegister','click', () => nav('register'));
-    on('demoBtn','click', () => {
-      S.user = MOCK_USER; S.account = MOCK_ACCOUNT; S.transactions = MOCK_TX;
-      localStorage.setItem('nb_token','demo'); localStorage.setItem('nb_user',JSON.stringify(MOCK_USER));
-      nav('home');
-    });
+
     on('loginBtn','click', async () => {
       const btn=$('loginBtn'), err=$('loginErr');
       const email=$('loginEmail')?.value.trim();
@@ -1347,17 +1341,10 @@ function bindScreen(name, root) {
       if(!recip){toast('Indiquez un bénéficiaire','error');return;}
       const btn=$('trSend'); btn.textContent='Envoi...'; btn.disabled=true;
       try {
-        if(localStorage.getItem('nb_token')==='demo') {
-          await delay(800);
-          S.transferAmount='';
-          toast(`Virement de €${amt} envoyé avec succès !`,'success');
-          back();
-        } else {
-          await $api.post('/transactions/transfer',{toEmail:recip,amount:amt,description:note||'Virement NeoBank'});
-          S.transferAmount='';
-          toast('Virement effectué avec succès !','success');
-          await loadUserData(); back();
-        }
+        await $api.post('/transactions/transfer',{toEmail:recip,amount:amt,description:note||'Virement NeoBank'});
+        S.transferAmount='';
+        toast('Virement effectué avec succès !','success');
+        await loadUserData(); back();
       } catch(e){ toast(e.message||'Erreur lors du virement','error'); btn.textContent='Envoyer →'; btn.disabled=false; }
     });
   }
@@ -1384,15 +1371,9 @@ function bindScreen(name, root) {
       if(!purpose||!income){err.textContent='Veuillez remplir tous les champs requis';err.style.display='block';return;}
       err.style.display='none'; btn.textContent='Envoi...'; btn.disabled=true;
       try {
-        if(localStorage.getItem('nb_token')==='demo') {
-          await delay(1000);
-          ok.textContent='✓ Demande soumise ! Réponse de principe sous 24h.'; ok.style.display='block';
-          btn.style.display='none';
-        } else {
-          await $api.post('/loans/apply',{type:S.loanType,amount:S.simAmount,duration:S.simDuration,purpose,monthlyIncome:income});
-          ok.textContent='✓ Demande soumise ! Réponse de principe sous 24h.'; ok.style.display='block';
-          btn.style.display='none';
-        }
+        await $api.post('/loans/apply',{type:S.loanType,amount:S.simAmount,duration:S.simDuration,purpose,monthlyIncome:income});
+        ok.textContent='✓ Demande soumise ! Réponse de principe sous 24h.'; ok.style.display='block';
+        btn.style.display='none';
       } catch(e){ err.textContent=e.message||'Erreur'; err.style.display='block'; btn.textContent='Soumettre'; btn.disabled=false; }
     });
   }
@@ -1426,9 +1407,7 @@ function updateSim(root) {
 
 // ─── LOAD DATA ────────────────────────────────────────────
 async function loadUserData() {
-  if(localStorage.getItem('nb_token')==='demo') {
-    S.user=MOCK_USER; S.account=MOCK_ACCOUNT; S.transactions=MOCK_TX; return;
-  }
+
   try {
     const [me, acc, txs] = await Promise.allSettled([
       $api.get('/auth/me'),
